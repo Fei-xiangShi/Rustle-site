@@ -39,6 +39,39 @@ pnpm preview      # 预览 dist/
 
 `assets` 按 `windowsMsi`、`windowsExe`、`macArm`、`macIntel`、`linux` 索引，每项为 `{ name, url, size }`，大小单位为字节。缺失的安装包不返回对应键，请引导用户访问 `pageUrl`。官网不记录访客版本、不做更新提醒。
 
+#### 客户端每日检查量（私有）
+
+桌面端更新请求使用专属 User-Agent，例如 `Rustle/0.6.4 (windows; x86_64; daily)`。Worker 在读取缓存前向 Analytics Engine 写入 `blob1` 检查方式（`daily` 自动或 `manual` 手动）、`blob2` 系统、`blob3` 构建架构、`blob4` 客户端版本。包含命中缓存和上游失败的请求，不写入 IP、设备 ID 或原始 UA。网页和旧客户端不带此标记，不计入统计。
+
+部署 Worker 后，用新客户端手动检查一次以创建数据集。打开 Cloudflare → Workers & Pages → rustle-site → Metrics → Edit → Add panel → Build panel，选择 SQL 和时间序列图，替换以下账户 ID 后保存。此面板按系统显示自动检查趋势，手动测试不会出现在图中。
+
+```sql
+SELECT toStartOfDay(timestamp) AS day_utc, blob2 AS platform, COUNT(*) AS checks
+FROM events.analyticsEngine.rustle_update_checks
+WHERE accountTag = '<ACCOUNT_ID>' AND timestamp >= NOW() - INTERVAL '30' DAY
+  AND blob1 = 'daily'
+GROUP BY day_utc, platform
+ORDER BY day_utc ASC
+```
+
+将 `blob2` 改成 `blob3` 或 `blob4` 并调整别名与分组，即可按架构或版本查看。面板的 Analytics SQL API 自动加权，下面的独立 Analytics Engine SQL API 则需手动加权。
+
+部署 Worker 后，首次写入会创建数据集。设置 `CF_ACCOUNT_ID` 和具有 `Account Analytics: Read` 权限的 `CF_ANALYTICS_TOKEN`，在本地查询（不要把令牌打包进网站或客户端）：
+
+```bash
+curl -fsS "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_engine/sql" \
+  -H "Authorization: Bearer $CF_ANALYTICS_TOKEN" --data-binary @- <<'SQL'
+SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day_utc,
+       blob1 AS check_type, SUM(_sample_interval) AS requests
+FROM rustle_update_checks
+WHERE timestamp >= NOW() - INTERVAL '30' DAY
+GROUP BY day_utc, check_type
+ORDER BY day_utc DESC, check_type
+SQL
+```
+
+只看 `daily` 估算每日联网启动的客户端数，不要加上 `manual`。这是按 UTC 分组的请求量而非去重人数：本地日期与 UTC 可能不同，离线、跨天常驻会漏计，多设备、清缓存或伪造请求会重复计入。高流量时结果可能为采样估算值。
+
 ### `GET /api/stats`
 
 返回 `{ stars, downloads }`，边缘缓存 1 小时。下载量为所有公开发布（含预发布）的 MSI、EXE、DMG、AppImage 下载次数之和，不含校验文件、元数据或包管理器独立统计，不代表独立用户数。

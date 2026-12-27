@@ -1,8 +1,11 @@
 import { latestRelease, repositoryStats } from './lib/github';
 
+const updateAgent = /^Rustle\/(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?) \((windows|linux|macos); (x86_64|aarch64|x86|arm); (daily|manual)\)$/;
+
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   GITHUB_TOKEN?: string;
+  UPDATE_CHECKS?: { writeDataPoint(point: { blobs: string[] }): void };
 }
 
 export default {
@@ -12,6 +15,19 @@ export default {
     const release = path === '/api/release';
     if (!release && path !== '/api/stats') return env.ASSETS.fetch(request);
     if (request.method !== 'GET') return new Response(null, { status: 405, headers: { Allow: 'GET' } });
+
+    if (release) {
+      const agent = request.headers.get('User-Agent') ?? '';
+      const match = agent.length <= 128 && updateAgent.exec(agent);
+      if (match) {
+        const [, version, platform, arch, kind] = match;
+        try {
+          env.UPDATE_CHECKS?.writeDataPoint({ blobs: [kind, platform, arch, version] });
+        } catch (error) {
+          console.warn('Failed to record update check', error);
+        }
+      }
+    }
 
     const cache = (caches as CacheStorage & { default: Cache }).default;
     const key = new Request(url.origin + path);

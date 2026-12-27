@@ -3,6 +3,9 @@
   "main": "src/worker.ts",
   "name": "rustle-site",
   "compatibility_date": "2026-10-01",
+  "analytics_engine_datasets": [
+    { "binding": "UPDATE_CHECKS", "dataset": "rustle_update_checks" }
+  ],
   "assets": {
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"],
