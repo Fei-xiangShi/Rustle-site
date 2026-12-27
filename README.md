@@ -43,13 +43,12 @@ pnpm preview      # 预览 dist/
 
 桌面端更新请求使用专属 User-Agent，例如 `Rustle/0.6.4 (windows; x86_64; daily)`。Worker 在读取缓存前向 Analytics Engine 写入 `blob1` 检查方式（`daily` 自动或 `manual` 手动）、`blob2` 系统、`blob3` 构建架构、`blob4` 客户端版本。包含命中缓存和上游失败的请求，不写入 IP、设备 ID 或原始 UA。网页和旧客户端不带此标记，不计入统计。
 
-部署 Worker 后，用新客户端手动检查一次以创建数据集。打开 Cloudflare → Workers & Pages → rustle-site → Metrics → Edit → Add panel → Build panel，选择 SQL 和时间序列图，替换以下账户 ID 后保存。此面板按系统显示自动检查趋势，手动测试不会出现在图中。
+部署 Worker 后，用新客户端手动检查一次以创建数据集。打开 Cloudflare → Workers & Pages → rustle-site → Metrics → Edit → Add panel → Build panel，选择 SQL 和时间序列图。在面板中选择时间范围（如最近 30 天），不要在 SQL 中重复添加时间过滤条件，否则会返回 422。此面板按系统显示自动检查趋势；验证手动检查时可暂时将 `daily` 改为 `manual`。
 
 ```sql
 SELECT toStartOfDay(timestamp) AS day_utc, blob2 AS platform, COUNT(*) AS checks
 FROM events.analyticsEngine.rustle_update_checks
-WHERE accountTag = '<ACCOUNT_ID>' AND timestamp >= NOW() - INTERVAL '30' DAY
-  AND blob1 = 'daily'
+WHERE blob1 = 'daily'
 GROUP BY day_utc, platform
 ORDER BY day_utc ASC
 ```
@@ -107,28 +106,28 @@ pnpm submit              # IndexNow（Bing / Yandex 等）；设置 BAIDU_PUSH_T
 
 ### 构建变量（均可选）
 
-| 变量 | 作用 |
-| :-- | :-- |
-| `SITE_URL` | 站点根地址，用于 canonical、hreflang、OG、sitemap、robots.txt 与 llms.txt，默认 `https://rustle.fxs.life` |
-| `GITHUB_TOKEN` | 构建时请求 GitHub Release API 用，避免匿名限流 |
-| `GOOGLE_SITE_VERIFICATION` | Google Search Console 验证码 |
-| `BING_SITE_VERIFICATION` | Bing Webmaster 验证码（`msvalidate.01`） |
-| `BAIDU_SITE_VERIFICATION` | 百度搜索资源平台验证码 |
-| `SO360_SITE_VERIFICATION` | 360 站长平台验证码 |
-| `SOGOU_SITE_VERIFICATION` | 搜狗站长平台验证码 |
-| `BAIDU_PUSH_TOKEN` | `pnpm submit` 使用的百度普通收录 token |
+| 变量                         | 作用                                                                                                        |
+| :--------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| `SITE_URL`                 | 站点根地址，用于 canonical、hreflang、OG、sitemap、robots.txt 与 llms.txt，默认 `https://rustle.fxs.life` |
+| `GITHUB_TOKEN`             | 构建时请求 GitHub Release API 用，避免匿名限流                                                              |
+| `GOOGLE_SITE_VERIFICATION` | Google Search Console 验证码                                                                                |
+| `BING_SITE_VERIFICATION`   | Bing Webmaster 验证码（`msvalidate.01`）                                                                  |
+| `BAIDU_SITE_VERIFICATION`  | 百度搜索资源平台验证码                                                                                      |
+| `SO360_SITE_VERIFICATION`  | 360 站长平台验证码                                                                                          |
+| `SOGOU_SITE_VERIFICATION`  | 搜狗站长平台验证码                                                                                          |
+| `BAIDU_PUSH_TOKEN`         | `pnpm submit` 使用的百度普通收录 token                                                                    |
 
 ## 内容与素材
 
-| 位置 | 内容 |
-| :-- | :-- |
-| `src/i18n/zh.ts` / `en.ts` | 全部页面文案（含 SEO 标题、描述、关键词与 FAQ） |
-| `src/config/site.ts` | 仓库地址、包管理器命令、回退版本号、作者与站长验证 |
-| `src/assets/screenshots/` | 应用截图：歌词页（首屏）、首页、音频引擎 |
-| `src/data/lyrics.ts` | 演示歌词（原创）与封面 |
-| `src/scripts/audio-engine.ts` | EQ 预设数值（与应用 `settings.rs` 同步） |
+| 位置                            | 内容                                                                                                        |
+| :------------------------------ | :---------------------------------------------------------------------------------------------------------- |
+| `src/i18n/zh.ts` / `en.ts`  | 全部页面文案（含 SEO 标题、描述、关键词与 FAQ）                                                             |
+| `src/config/site.ts`          | 仓库地址、包管理器命令、回退版本号、作者与站长验证                                                          |
+| `src/assets/screenshots/`     | 应用截图：歌词页（首屏）、首页、音频引擎                                                                    |
+| `src/data/lyrics.ts`          | 演示歌词（原创）与封面                                                                                      |
+| `src/scripts/audio-engine.ts` | EQ 预设数值（与应用 `settings.rs` 同步）                                                                  |
 | `scripts/generate-assets.mjs` | 从 Rustle 仓库生成图标与 favicon，并用截图合成中英文 OG 分享图、演示封面：`pnpm assets [rustle 仓库路径]` |
-| `scripts/subset-cjk-font.mjs` | 按标题类文案生成 Noto Serif SC 子集，`dev` / `build` 前自动运行；离线时沿用已有文件 |
+| `scripts/subset-cjk-font.mjs` | 按标题类文案生成 Noto Serif SC 子集，`dev` / `build` 前自动运行；离线时沿用已有文件                     |
 
 ## 许可
 

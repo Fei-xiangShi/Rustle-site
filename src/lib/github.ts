@@ -24,35 +24,68 @@ interface GithubRelease {
   assets: { name: string; size: number; browser_download_url: string; download_count: number; state: string }[];
 }
 
-async function github<Result>(path: string, token?: string): Promise<Result> {
+async function github<Result>(path: string, token?: string, timeout = 8000): Promise<Result> {
   const response = await fetch(`https://api.github.com/repos/${repo}${path}`, {
     headers: {
       Accept: 'application/vnd.github+json',
       'User-Agent': 'rustle-site',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(timeout),
   });
   if (!response.ok) throw new Error(`GitHub API responded ${response.status}`);
   return response.json() as Promise<Result>;
 }
 
-export async function latestRelease(token?: string) {
-  const data = await github<GithubRelease>('/releases/latest', token);
-  if (!data.tag_name || data.draft || data.prerelease) throw new Error('Invalid release');
-  const files = data.assets.filter((asset) => asset.state === 'uploaded');
+function releaseAssets(files: { name: string; size: number; browser_download_url: string }[]) {
   const assets: Partial<Record<AssetKey, ReleaseAsset>> = {};
   for (const key of Object.keys(matchers) as AssetKey[]) {
     const file = files.find((asset) => matchers[key].test(asset.name));
     if (file) assets[key] = { name: file.name, url: file.browser_download_url, size: file.size };
   }
+  return assets;
+}
+
+async function releaseFromManifest() {
+  const base = `https://github.com/${repo}/releases`;
+  const response = await fetch(`${base}/latest/download/release-manifest.json`, {
+    headers: { 'User-Agent': 'rustle-site' },
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!response.ok) throw new Error(`Release manifest responded ${response.status}`);
+  const manifest = await response.json() as {
+    schema_version: number; package: string; channel: string; version: string; tag: string;
+    artifacts: { name: string; size: number }[];
+  };
+  const { version, tag, artifacts } = manifest;
+  if (manifest.schema_version !== 1 || manifest.package !== 'rustle' || manifest.channel !== 'stable'
+      || !/^\d+\.\d+\.\d+$/.test(version) || tag !== `v${version}` || !Array.isArray(artifacts)) {
+    throw new Error('Invalid stable release manifest');
+  }
+  const download = `${base}/download/${tag}`;
+  const assets = releaseAssets(artifacts.map(({ name, size }) => {
+    if (!/^[\w.-]+$/.test(name) || !Number.isSafeInteger(size) || size <= 0) throw new Error('Invalid release asset');
+    return { name, size, browser_download_url: `${download}/${name}` };
+  }));
+  if (!Object.keys(assets).length) throw new Error('Missing release assets');
+  return { version, tag, publishedAt: null, pageUrl: `${base}/tag/${tag}`, checksumsUrl: `${download}/SHA256SUMS.txt`, assets };
+}
+
+export async function latestRelease(token?: string) {
+  const data = await github<GithubRelease>('/releases/latest', token, 4000).catch((error) => {
+    console.warn('GitHub release API failed, trying release manifest:', error.message);
+    return null;
+  });
+  if (!data) return releaseFromManifest();
+  if (!data.tag_name || data.draft || data.prerelease) throw new Error('Invalid release');
+  const files = data.assets.filter((asset) => asset.state === 'uploaded');
   return {
     version: data.tag_name.replace(/^v/i, ''),
     tag: data.tag_name,
     publishedAt: data.published_at,
     pageUrl: data.html_url,
     checksumsUrl: files.find((asset) => /sha256sums/i.test(asset.name))?.browser_download_url ?? null,
-    assets,
+    assets: releaseAssets(files),
   };
 }
 
