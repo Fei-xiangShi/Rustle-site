@@ -25,7 +25,7 @@ const en: Dict = {
     close: 'Close',
   },
   hero: {
-    eyebrow: 'New release',
+    eyebrow: 'Latest release',
     titleLines: ['Lyrics that breathe.', 'Native speed.'],
     subtitle:
       'Rustle is an open-source desktop music player written in pure Rust and rendered on the GPU. NetEase Cloud Music and your local library, in one place.',
@@ -230,6 +230,7 @@ const en: Dict = {
     title: 'Open, and staying that way.',
     body: 'Licensed under AGPL-3.0-or-later. Cleanly separated crates, from audio to interface — every line is there to read, review and improve.',
     star: 'Star on GitHub',
+    downloads: 'Total downloads',
     build: 'Build from source',
     stack: 'Built with',
     thanks: 'Thanks to',

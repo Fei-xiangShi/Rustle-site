@@ -1,8 +1,8 @@
+import { repo } from '../lib/github';
+
 export const SITE = {
   name: 'Rustle',
-  repo: 'Fei-xiangShi/Rustle',
-  /** Used when the GitHub API is unreachable at build time. */
-  fallbackVersion: '0.5.5',
+  repo,
   license: 'AGPL-3.0-or-later',
   winget: 'winget install FeiXiangShi.Rustle',
   aurBin: 'yay -S rustle-bin',

@@ -100,7 +100,7 @@ const graph: Record<string, unknown>[] = [
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY', availability: 'https://schema.org/InStock' },
           ...(release
             ? {
-                softwareVersion: release.version,
+                softwareVersion: release.version ?? undefined,
                 releaseNotes: release.pageUrl,
                 ...(release.publishedAt ? { dateModified: release.publishedAt } : {}),
                 downloadUrl: [...new Set(Object.values(release.assets).map((a) => a.url))],

@@ -1,7 +1,8 @@
 ---
 import { RELEASES_URL, SITE } from '~/config/site';
 import { getDict, type Locale } from '~/i18n';
-import { formatSize, type ReleaseInfo } from '~/lib/release';
+import type { ReleaseInfo } from '~/lib/release';
+import { formatDate, formatSize } from '~/lib/format';
 import Icon from './Icon.astro';
 import Phrases from './Phrases.astro';
 
@@ -13,33 +14,31 @@ interface Props {
 const { locale, release } = Astro.props;
 const d = getDict(locale).download;
 const p = d.platforms;
-const date = release.publishedAt
-  ? new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { dateStyle: 'medium' }).format(new Date(release.publishedAt))
-  : null;
+const date = formatDate(release.publishedAt, locale === 'zh' ? 'zh-CN' : 'en-US');
 
 const cards = [
   {
     key: 'windows',
     icon: 'windows-logo',
     copy: p.windows,
-    primary: release.assets.windowsMsi,
-    secondary: { href: release.assets.windowsExe.url, size: formatSize(release.assets.windowsExe.size) },
+    primary: 'windowsMsi',
+    secondary: 'windowsExe',
   },
   {
     key: 'macos',
     icon: 'apple-logo',
     copy: p.macos,
-    primary: release.assets.macArm,
-    secondary: { href: release.assets.macIntel.url, size: formatSize(release.assets.macIntel.size) },
+    primary: 'macArm',
+    secondary: 'macIntel',
   },
   {
     key: 'linux',
     icon: 'linux-logo',
     copy: p.linux,
-    primary: release.assets.linux,
-    secondary: { href: 'https://aur.archlinux.org/packages/rustle-bin', size: null },
+    primary: 'linux',
+    secondary: null,
   },
-];
+] as const;
 
 const packages = [
   { label: d.packages.winget, cmd: SITE.winget },
@@ -57,14 +56,16 @@ const packages = [
       <p data-reveal class="mt-6 text-lg text-soft">{d.body}</p>
       <p data-reveal class="mt-6 inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-4 py-1.5 font-mono text-xs text-soft ring-1 ring-white/[0.08]">
         <span class="size-1.5 rounded-full bg-[#7ee2a8] shadow-[0_0_10px_2px_rgb(126_226_168/0.6)]"></span>
-        {d.latest} v{release.version}{date && <span class="text-faint">· {d.released} {date}</span>}
+        {d.latest} <span data-version hidden={!release.version}>{release.version && `v${release.version}`}</span>
+        <span class="text-faint" hidden={!date}>· {d.released} <time data-release-date>{date}</time></span>
       </p>
     </div>
 
     <div class="mt-16 grid gap-4 md:grid-cols-3 lg:gap-5">
       {
         cards.map((c) => {
-          const size = formatSize(c.primary.size);
+          const primary = release.assets[c.primary];
+          const secondary = c.secondary && release.assets[c.secondary];
           return (
             <article data-reveal data-spotlight data-platform={c.key} class="platform surface flex flex-col p-7 md:p-8">
               <div class="flex items-start justify-between">
@@ -76,21 +77,22 @@ const packages = [
               <h3 class="mt-7 text-2xl font-semibold">{c.copy.name}</h3>
               <p class="mt-1 text-sm text-faint">{c.copy.req}</p>
               <div class="mt-auto pt-10">
-                <a href={c.primary.url} class="btn btn-ghost dl-primary w-full !justify-between !px-5">
+                <a href={primary.url} data-asset={c.primary} class="btn btn-ghost dl-primary w-full !justify-between !px-5">
                   <span class="flex items-center gap-2.5">
                     <Icon name="download-simple" size={17} />
                     {c.copy.primary}
                   </span>
-                  {size && <span class="font-mono text-xs opacity-60">{size}</span>}
+                  <span data-size class="font-mono text-xs opacity-60">{formatSize(primary.size)}</span>
                 </a>
                 <a
-                  href={c.secondary.href}
+                  data-asset={c.secondary}
+                  href={secondary ? secondary.url : 'https://aur.archlinux.org/packages/rustle-bin'}
                   {...(c.key === 'linux' ? { target: '_blank', rel: 'noopener' } : {})}
                   class="mt-2 flex h-11 items-center justify-between rounded-full px-5 text-sm text-soft transition-colors hover:bg-white/[0.04] hover:text-paper"
                 >
                   <span>{c.copy.secondary}</span>
-                  {c.secondary.size ? (
-                    <span class="font-mono text-xs text-faint">{c.secondary.size}</span>
+                  {secondary ? (
+                    <span data-size class="font-mono text-xs text-faint">{formatSize(secondary.size)}</span>
                   ) : (
                     <Icon name="arrow-up-right" size={14} class="text-faint" />
                   )}
@@ -139,7 +141,7 @@ const packages = [
       </p>
       <div class="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
         <a href={RELEASES_URL.replace('/latest', '')} target="_blank" rel="noopener" class="link">{d.allReleases}</a>
-        {release.checksumsUrl && <a href={release.checksumsUrl} class="link">{d.checksums}</a>}
+        <a data-checksums hidden={!release.checksumsUrl} href={release.checksumsUrl ?? undefined} class="link">{d.checksums}</a>
         <a href="#source" class="link">{getDict(locale).source.build}</a>
       </div>
     </div>

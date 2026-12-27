@@ -23,7 +23,7 @@ const zh = {
     close: '关闭',
   },
   hero: {
-    eyebrow: '新版本',
+    eyebrow: '最新版本',
     titleLines: ['会呼吸的歌词，', '原生的速度。'],
     subtitle: 'Rustle 是一款纯 Rust 打造、GPU 渲染的开源桌面音乐播放器。网易云音乐与本地曲库，一处聆听。',
     ctaDownload: '免费下载',
@@ -227,6 +227,7 @@ const zh = {
     title: '源码公开，始终如此。',
     body: '以 AGPL-3.0-or-later 协议开源。职责清晰的 crate 划分，从音频到界面，每一行都可以阅读、审查与改进。',
     star: '在 GitHub 上 Star',
+    downloads: '累计下载',
     build: '从源码构建',
     stack: '技术栈',
     thanks: '致谢',

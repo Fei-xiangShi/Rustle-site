@@ -19,7 +19,7 @@ ${zh.meta.description}
 
 ## Key facts
 
-- Latest version: v${release.version}${release.publishedAt ? ` (${release.publishedAt.slice(0, 10)})` : ''}
+- Latest version: ${release.version ? `v${release.version}` : release.pageUrl}${release.publishedAt ? ` (${release.publishedAt.slice(0, 10)})` : ''}
 - Platforms: Windows (x86_64), macOS 10.13+ (Apple Silicon, Intel), Linux (AppImage, AUR)
 - License: ${SITE.license}, free with no ads
 - Built with: Rust, iced, wgpu, cosmic-text, rodio, Symphonia, cpal, SQLx, Tokio

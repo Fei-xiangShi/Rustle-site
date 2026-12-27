@@ -1,13 +1,13 @@
 # Rustle 官网
 
-[Rustle](https://github.com/Fei-xiangShi/Rustle) 的产品官网：纯静态站点，可直接托管到 Cloudflare Workers（静态资源）或 Cloudflare Pages。
+[Rustle](https://github.com/Fei-xiangShi/Rustle) 的产品官网：Astro 静态页面 + Cloudflare Worker 数据接口。
 
 - **Astro 7** 静态输出 + **Tailwind CSS v4**，CSS 内联、首屏入场动画纯 CSS 实现
 - **歌词演示**：[AMLL](https://github.com/Steve-xmh/applemusic-like-lyrics) 的 `LyricPlayer` 与 `BackgroundRender`（按封面取色的网格渐变），接近视口时才按需加载
 - **Lenis** 平滑滚动；滚动显现用单个 IntersectionObserver + CSS 过渡，视差 / 逐字点亮为轻量滚动驱动
 - **音频引擎演示**：128 条对数频谱（柱状 / 折线）、L/R 电平、可拖拽 10 段 EQ（预设与应用 `EqualizerPreset` 一致）
 - **中英双语**：`/` 为简体中文，`/en/` 为英文
-- **构建期拉取 GitHub Release**：版本号、发布日期、各平台安装包直链与体积；接口不可用时回退到 `releases/latest`
+- **动态发布信息**：首屏使用构建快照，JS 独立刷新最新正式版和仓库统计。请求失败保留快照；构建也失败时不显示版本号，使用 GitHub 最新发布链接。
 
 ## SEO
 
@@ -29,11 +29,27 @@ pnpm build        # 输出到 dist/
 pnpm preview      # 预览 dist/
 ```
 
+## 官网与客户端 API
+
+生产站点默认域名为 `https://rustle.fxs.life`。使用 `pnpm preview:worker` 本地联调，单独运行 Astro 或仅部署 `dist/` 不提供以下接口。
+
+### `GET /api/release`
+
+返回 GitHub 标记为 Latest 的正式版，边缘缓存 15 分钟。客户端用 `version`（不含 `v`）按语义版本比较，`tag` 保留原始标签。`publishedAt` 为 UTC ISO 时间，`pageUrl` 为该版发布页，`checksumsUrl` 为校验文件地址或 `null`。
+
+`assets` 按 `windowsMsi`、`windowsExe`、`macArm`、`macIntel`、`linux` 索引，每项为 `{ name, url, size }`，大小单位为字节。缺失的安装包不返回对应键，请引导用户访问 `pageUrl`。官网不记录访客版本、不做更新提醒。
+
+### `GET /api/stats`
+
+返回 `{ stars, downloads }`，边缘缓存 1 小时。下载量为所有公开发布（含预发布）的 MSI、EXE、DMG、AppImage 下载次数之和，不含校验文件、元数据或包管理器独立统计，不代表独立用户数。
+
+两个接口成功均返回 HTTP 200 JSON。GitHub 请求失败返回 HTTP 503 和 `{"error":"github_unavailable"}`，此时客户端应提示查询失败，而非判定已是最新版。
+
 ## 部署
 
-### Cloudflare Workers（静态资源，推荐）
+### Cloudflare Workers（推荐）
 
-`wrangler.jsonc` 已配置为纯静态资源 Worker（无脚本），`_headers` 中设置了长缓存与安全头，404 走 `404.html`。
+`wrangler.jsonc` 将 `/api/*` 交给 `src/worker.ts`，其余页面优先使用静态资源。可选执行 `pnpm exec wrangler secret put GITHUB_TOKEN` 配置只读令牌，减少匿名限流；本地使用 `.dev.vars`。构建环境变量和 Worker Secret 需分别设置。
 
 ```bash
 pnpm deploy              # 构建并 wrangler deploy
@@ -42,7 +58,7 @@ pnpm preview:worker      # 构建后用 wrangler dev 本地模拟
 
 Workers Builds 控制台：构建命令 `pnpm run build`，部署命令 `npx wrangler deploy`。
 
-### Cloudflare Pages
+### Cloudflare Pages（仅静态快照，不含 API）
 
 ```bash
 pnpm deploy:pages        # 构建并 wrangler pages deploy dist

@@ -1,14 +1,16 @@
 import { MeshGradient } from './mesh-gradient';
+import { refreshRelease, refreshStats } from './release';
 
 export type Platform = 'windows' | 'macos' | 'linux';
 
 export function detectPlatform(): Platform | null {
   const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
   const source = `${nav.userAgentData?.platform ?? ''} ${navigator.userAgent}`.toLowerCase();
-  if (/android|iphone|ipad|ipod/.test(source)) return null;
-  if (source.includes('win')) return 'windows';
+  if (/android|iphone|ipad|ipod|cros|mobile/.test(source)) return null;
+  if (source.includes('mac') && navigator.maxTouchPoints > 1) return null;
+  if (source.includes('windows')) return 'windows';
   if (source.includes('mac')) return 'macos';
-  if (source.includes('linux') || source.includes('x11')) return 'linux';
+  if (source.includes('linux') && !/arm|aarch64/.test(source)) return 'linux';
   return null;
 }
 
@@ -17,7 +19,8 @@ function platformCtas(): void {
   const platform = detectPlatform();
   if (!platform) return;
   document.querySelectorAll<HTMLAnchorElement>('[data-os-cta]').forEach((a) => {
-    const href = a.dataset[`href${platform[0].toUpperCase()}${platform.slice(1)}`];
+    const href = platform === 'macos' ? '#download' :
+      document.querySelector<HTMLAnchorElement>(`[data-platform="${platform}"] .dl-primary`)?.href;
     const label = a.dataset[`label${platform[0].toUpperCase()}${platform.slice(1)}`];
     if (href) a.href = href;
     const text = a.querySelector('[data-os-label]');
@@ -172,6 +175,7 @@ function spotlight(): void {
 export function initUi(): void {
   spotlight();
   platformCtas();
+  void Promise.allSettled([refreshRelease().then(platformCtas), refreshStats()]);
   copyButtons();
   tabs();
   keycaps();
