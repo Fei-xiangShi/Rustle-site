@@ -34,15 +34,33 @@ export default {
     const cached = await cache.match(key);
     if (cached) return cached;
 
+    const historyKey = release ? new Request(`${key.url}?last-success=1`) : null;
     try {
       const data = await (release ? latestRelease : repositoryStats)(env.GITHUB_TOKEN);
       const response = Response.json(data, {
         headers: { 'Cache-Control': `public, max-age=0, s-maxage=${release ? 900 : 3600}` },
       });
       ctx.waitUntil(cache.put(key, response.clone()));
+      if (historyKey) {
+        ctx.waitUntil(cache.put(historyKey, Response.json(data, {
+          headers: { 'Cache-Control': 'public, max-age=604800' },
+        })));
+      }
       return response;
     } catch (error) {
       console.error(path, error);
+      if (historyKey) {
+        const previous = await cache.match(historyKey);
+        if (previous) {
+          return new Response(previous.body, {
+            headers: {
+              'Content-Type': 'application/json',
+              'Cache-Control': 'no-store',
+              'X-Rustle-Cache': 'stale',
+            },
+          });
+        }
+      }
       return Response.json({ error: 'github_unavailable' }, {
         status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '60' },
       });

@@ -75,7 +75,7 @@ SQL
 
 返回 `{ stars, downloads }`，边缘缓存 1 小时。下载量为所有公开发布（含预发布）的 MSI、EXE、DMG、AppImage 下载次数之和，不含校验文件、元数据或包管理器独立统计，不代表独立用户数。
 
-两个接口成功均返回 HTTP 200 JSON。GitHub 请求失败返回 HTTP 503 和 `{"error":"github_unavailable"}`，此时客户端应提示查询失败，而非判定已是最新版。
+两个接口成功均返回 HTTP 200 JSON。`/api/release` 的 15 分钟缓存失效后，若 GitHub API 和正式版清单均不可用，则返回当前边缘节点最近 7 天内缓存的上一次成功结果，响应头标记 `X-Rustle-Cache: stale`，不延长历史缓存有效期。节点首次访问、缓存被提前清除或超过 7 天时没有历史结果可用。没有可用结果时返回 HTTP 503 和 `{"error":"github_unavailable"}`，不能判定已是最新版。`/api/stats` 不使用历史缓存。
 
 ## 部署
 
