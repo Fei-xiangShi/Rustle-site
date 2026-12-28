@@ -35,6 +35,8 @@ pnpm preview      # 预览 dist/
 
 ### `GET /api/release`
 
+`manifestUrl` 和 `signatureUrl` 分别指向该版本的原始清单和 Ed25519 分离签名。GitHub API 未列出时为 `null`；回退到正式版清单时返回按标签构造的预期地址，旧版本可能没有签名文件。客户端仅信任内置公钥，拒绝缺失或无效的签名，不使用历史缓存发起更新。
+
 返回 GitHub 标记为 Latest 的正式版，边缘缓存 15 分钟。客户端用 `version`（不含 `v`）按语义版本比较，`tag` 保留原始标签。`publishedAt` 为 UTC ISO 时间，`pageUrl` 为该版发布页，`checksumsUrl` 为校验文件地址或 `null`。
 
 `assets` 按 `windowsMsi`、`windowsExe`、`macArm`、`macIntel`、`linux` 索引，每项为 `{ name, url, size }`，大小单位为字节。缺失的安装包不返回对应键，请引导用户访问 `pageUrl`。官网不记录访客版本、不做更新提醒。

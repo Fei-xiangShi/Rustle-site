@@ -68,7 +68,11 @@ async function releaseFromManifest() {
     return { name, size, browser_download_url: `${download}/${name}` };
   }));
   if (!Object.keys(assets).length) throw new Error('Missing release assets');
-  return { version, tag, publishedAt: null, pageUrl: `${base}/tag/${tag}`, checksumsUrl: `${download}/SHA256SUMS.txt`, assets };
+  return {
+    version, tag, publishedAt: null, pageUrl: `${base}/tag/${tag}`,
+    checksumsUrl: `${download}/SHA256SUMS.txt`, manifestUrl: `${download}/release-manifest.json`,
+    signatureUrl: `${download}/release-manifest.json.sig`, assets,
+  };
 }
 
 export async function latestRelease(token?: string) {
@@ -85,6 +89,8 @@ export async function latestRelease(token?: string) {
     publishedAt: data.published_at,
     pageUrl: data.html_url,
     checksumsUrl: files.find((asset) => /sha256sums/i.test(asset.name))?.browser_download_url ?? null,
+    manifestUrl: files.find((asset) => asset.name === 'release-manifest.json')?.browser_download_url ?? null,
+    signatureUrl: files.find((asset) => asset.name === 'release-manifest.json.sig')?.browser_download_url ?? null,
     assets: releaseAssets(files),
   };
 }
