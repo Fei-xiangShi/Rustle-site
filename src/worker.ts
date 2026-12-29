@@ -1,6 +1,6 @@
 import { latestRelease, repositoryStats } from './lib/github';
 
-const updateAgent = /^Rustle\/(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?) \((windows|linux|macos); (x86_64|aarch64|x86|arm); (daily|manual)\)$/;
+const updateAgent = /^Rustle\/(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?) \((windows|linux|macos); (x86_64|aarch64|x86|arm); (daily|manual)(?:; (msi|portable|appimage|app|unknown))?\)$/;
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -20,9 +20,9 @@ export default {
       const agent = request.headers.get('User-Agent') ?? '';
       const match = agent.length <= 128 && updateAgent.exec(agent);
       if (match) {
-        const [, version, platform, arch, kind] = match;
+        const [, version, platform, arch, kind, packageKind = 'unknown'] = match;
         try {
-          env.UPDATE_CHECKS?.writeDataPoint({ blobs: [kind, platform, arch, version] });
+          env.UPDATE_CHECKS?.writeDataPoint({ blobs: [kind, platform, arch, version, packageKind] });
         } catch (error) {
           console.warn('Failed to record update check', error);
         }

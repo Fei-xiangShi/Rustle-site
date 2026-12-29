@@ -43,7 +43,7 @@ pnpm preview      # 预览 dist/
 
 #### 客户端每日检查量（私有）
 
-桌面端更新请求使用专属 User-Agent，例如 `Rustle/0.6.4 (windows; x86_64; daily)`。Worker 在读取缓存前向 Analytics Engine 写入 `blob1` 检查方式（`daily` 自动或 `manual` 手动）、`blob2` 系统、`blob3` 构建架构、`blob4` 客户端版本。包含命中缓存和上游失败的请求，不写入 IP、设备 ID 或原始 UA。网页和旧客户端不带此标记，不计入统计。
+桌面端更新请求使用专属 User-Agent，例如 `Rustle/0.6.5 (windows; x86_64; daily; msi)`。Worker 在读取缓存前向 Analytics Engine 写入 `blob1` 检查方式（`daily` 自动或 `manual` 手动）、`blob2` 系统、`blob3` 构建架构、`blob4` 客户端版本、`blob5` 安装类型（`msi`、`portable`、`appimage`、`app`）。无法识别或旧格式未提供安装类型时记为 `unknown`。包含命中缓存和上游失败的请求，不写入 IP、设备 ID 或原始 UA。没有专属 User-Agent 的请求不计入统计。
 
 部署 Worker 后，用新客户端手动检查一次以创建数据集。打开 Cloudflare → Workers & Pages → rustle-site → Metrics → Edit → Add panel → Build panel，选择 SQL 和时间序列图。在面板中选择时间范围（如最近 30 天），不要在 SQL 中重复添加时间过滤条件，否则会返回 422。此面板按系统显示自动检查趋势；验证手动检查时可暂时将 `daily` 改为 `manual`。
 
